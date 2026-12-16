@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derek Coaching — Learn With Purpose</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..600&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/styles.css">
+<meta name="ext-resource-dependency" content="img/hero.jpg" data-resource-id="img_hero">
+<meta name="ext-resource-dependency" content="img/coach-portrait.jpg" data-resource-id="img_portrait">
+<meta name="ext-resource-dependency" content="img/coach-lead.jpg" data-resource-id="img_lead">
+<meta name="ext-resource-dependency" content="img/study.jpg" data-resource-id="img_study">
+<meta name="ext-resource-dependency" content="img/mentoring.jpg" data-resource-id="img_mentor">
+<meta name="ext-resource-dependency" content="img/workshop.jpg" data-resource-id="img_workshop">
+<meta name="ext-resource-dependency" content="img/recording.jpg" data-resource-id="img_record">
+<meta name="ext-resource-dependency" content="img/conversation.jpg" data-resource-id="img_convo">
+<meta name="ext-resource-dependency" content="img/workspace.jpg" data-resource-id="img_workspace">
+<meta name="ext-resource-dependency" content="img/home-office.jpg" data-resource-id="img_office">
+<template id="__bundler_thumbnail" data-bg-color="#F7F4ED"><svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg"><text x="600" y="430" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="140" fill="#1E2B25">Derek</text><rect x="520" y="480" width="160" height="3" fill="#B39258"/></svg></template>
+</head>
+<body>
+<div id="app"></div>
+<button class="edit-fab" id="editFab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg><span>Edit content</span></button>
+<div class="screen-switch"><select id="screenSel" aria-label="Jump to screen">
+  <optgroup label="Public website"><option value="home">01 Homepage</option><option value="login">02 Member Login</option><option value="register">03 Registration</option><option value="reset">04 Password Reset</option></optgroup>
+  <optgroup label="Member portal"><option value="dashboard">05 Dashboard</option><option value="lesson">06 Lesson Interface</option><option value="support">07 Questions & Support</option><option value="videos">08 Video Submissions</option><option value="social">09 Social Post Submissions</option><option value="progress">10 My Progress</option><option value="settings">11 Account Settings</option><option value="next">12 Program Complete</option></optgroup>
+</select></div>
+<div class="toast" id="toast"></div>
+
+<script src="src/core.js"></script>
+<script src="src/public.js"></script>
+<script src="src/portal.js"></script>
+<script>
+(function(){
+  const app = document.getElementById('app');
+  const sel = document.getElementById('screenSel');
+  const PORTAL = ['dashboard','lesson','support','videos','social','progress','settings','next'];
+  const PUBLIC = {home:renderHome, login:renderLogin, register:renderRegister, reset:renderReset};
+  let editing = false;
+
+  function route(){
+    let r = (location.hash || '').slice(1) || localStorage.getItem('derek-screen') || 'home';
+    if (!PUBLIC[r] && !PORTAL.includes(r)) r = 'home';
+    localStorage.setItem('derek-screen', r);
+    app.innerHTML = PUBLIC[r] ? PUBLIC[r]() : renderPortal(r);
+    sel.value = r;
+    window.scrollTo(0,0);
+    applyEditing();
+  }
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.innerHTML = ic.check + msg; t.classList.add('show');
+    clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+  }
+  function applyEditing(){
+    document.body.classList.toggle('editing', editing);
+    document.querySelectorAll('[data-ed]').forEach(el => {
+      if (el.closest('.preview-body')) return;
+      el.contentEditable = editing ? 'true' : 'false';
+    });
+  }
+  const fab = document.getElementById('editFab');
+  fab.addEventListener('click', () => {
+    editing = !editing; fab.classList.toggle('on', editing);
+    fab.querySelector('span').textContent = editing ? 'Done editing' : 'Edit content';
+    applyEditing();
+    if (editing) toast('Click any outlined text to edit it');
+  });
+  document.addEventListener('input', e => {
+    const el = e.target.closest && e.target.closest('[data-ed]');
+    if (el) saveEdit(el.dataset.ed, el.innerHTML);
+  });
+  document.addEventListener('click', e => {
+    if (editing && e.target.closest('[data-ed]')) { e.preventDefault(); return; }
+    const sc = e.target.closest('[data-scroll]');
+    if (sc) {
+      e.preventDefault();
+      document.getElementById('mmenu')?.classList.remove('open');
+      const go = () => { const t = document.getElementById(sc.dataset.scroll); if (t) window.scrollTo({top: t.getBoundingClientRect().top + window.scrollY - 80, behavior:'smooth'}); };
+      if (!document.getElementById(sc.dataset.scroll)) { location.hash = 'home'; setTimeout(go, 60); } else go();
+      return;
+    }
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    const act = a.dataset.act;
+    if (act === 'menu') document.getElementById('mmenu').classList.toggle('open');
+    if (act === 'side') a.closest('.portal').classList.toggle('side-open');
+    if (act === 'mod') a.parentElement.classList.toggle('open');
+    if (act === 'toast') { e.preventDefault(); toast(a.dataset.msg); }
+    if (act === 'complete') {
+      const done = a.classList.toggle('is-done');
+      a.innerHTML = ic.check + (done ? ' Completed' : ' Mark as Complete');
+      const cur = document.querySelector('.lrow.cur');
+      if (cur) { cur.classList.toggle('done', done); cur.querySelector('.st').innerHTML = done ? ic.check : ''; }
+      if (done) toast('Lesson marked complete');
+    }
+    if (act === 'play') {
+      const tr = a.querySelector('.track i'); a.querySelector('.vplay').style.opacity = '0';
+      let w = 0; clearInterval(a._i); a._i = setInterval(()=>{ w += .4; tr.style.width = w + '%'; if (w >= 100) clearInterval(a._i); }, 60);
+    }
+    if (act === 'file') {
+      const box = a.parentElement.querySelector('.files');
+      box.insertAdjacentHTML('beforeend', `<div class="file-chip">${ic.clip} attachment-${box.children.length+1}.pdf <span style="margin-left:auto;color:var(--muted)">Ready</span></div>`);
+    }
+    if (act === 'upload') {
+      const u = a.parentElement.querySelector('.uploading'); u.classList.add('show');
+      const bar = u.querySelector('.bar i'), pct = u.querySelector('.pct'); let w = 0;
+      clearInterval(a._i); a._i = setInterval(()=>{ w = Math.min(100, w + 4); bar.style.width = w + '%'; pct.textContent = w + '%'; if (w >= 100) { clearInterval(a._i); pct.textContent = 'Uploaded ✓'; } }, 60);
+    }
+  });
+  document.addEventListener('click', e => {
+    const tab = e.target.closest('[data-tab]');
+    if (tab) {
+      tab.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === tab));
+      document.querySelectorAll('[data-pane]').forEach(p => p.style.display = p.dataset.pane === tab.dataset.tab ? '' : 'none');
+    }
+    const seg = e.target.closest('.seg button, .thread-filter button');
+    if (seg) seg.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === seg));
+    const ti = e.target.closest('.titem');
+    if (ti) ti.parentElement.querySelectorAll('.titem').forEach(b => b.classList.toggle('on', b === ti));
+  });
+  document.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target.dataset.form;
+    if (f === 'login' || f === 'register') { location.hash = 'dashboard'; return; }
+    if (f === 'reset') { document.getElementById('reset-step1').style.display='none'; document.getElementById('reset-step2').style.display=''; return; }
+    toast({question:'Question submitted — Derek will reply soon', video:'Video submitted for feedback', social:'Post submitted for feedback'}[f] || 'Saved');
+    e.target.reset();
+  });
+  document.addEventListener('dragover', e => { const d = e.target.closest('.drop'); if (d) { e.preventDefault(); d.classList.add('drag'); } });
+  document.addEventListener('dragleave', e => { const d = e.target.closest('.drop'); if (d) d.classList.remove('drag'); });
+  document.addEventListener('drop', e => { const d = e.target.closest('.drop'); if (d) { e.preventDefault(); d.classList.remove('drag'); d.click(); } });
+  sel.addEventListener('change', () => { location.hash = sel.value; });
+  window.addEventListener('hashchange', () => {
+    const r = location.hash.slice(1);
+    if (PUBLIC[r] || PORTAL.includes(r)) route();
+  });
+  route();
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
